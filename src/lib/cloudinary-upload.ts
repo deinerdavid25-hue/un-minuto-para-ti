@@ -1,6 +1,15 @@
+export type CloudinaryResourceType = "auto" | "image" | "video";
+
+export type UploadToCloudinaryOptions = {
+  /** Carpeta destino en Cloudinary. Si se omite, no se envía. */
+  folder?: string;
+  /** Endpoint de subida. Por defecto "auto". */
+  resourceType?: CloudinaryResourceType;
+};
+
 export async function uploadToCloudinary(
   file: File,
-  folder: string
+  { folder, resourceType = "auto" }: UploadToCloudinaryOptions = {}
 ): Promise<{ url: string; publicId: string; duration?: number }> {
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
@@ -12,10 +21,10 @@ export async function uploadToCloudinary(
   const formData = new FormData();
   formData.append("file", file);
   formData.append("upload_preset", uploadPreset);
-  formData.append("folder", folder);
+  if (folder) formData.append("folder", folder);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
+    `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
     { method: "POST", body: formData }
   );
 

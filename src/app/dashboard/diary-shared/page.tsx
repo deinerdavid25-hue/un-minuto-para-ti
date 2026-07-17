@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
 import { db, collection, getDocs } from "@/lib/firebase";
+import { formatLongDate } from "@/lib/format";
 
 type SharedEntry = {
   id: string;
@@ -11,15 +12,6 @@ type SharedEntry = {
   sharedWithDeiner: boolean;
   createdAt: number;
 };
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("es-MX", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
 
 export default function DiarySharedPage() {
   const [entries, setEntries] = useState<SharedEntry[]>([]);
@@ -91,7 +83,7 @@ export default function DiarySharedPage() {
                     style={{ animationDelay: `${i * 80}ms` }}
                   >
                     <p className="text-xs capitalize tracking-wide text-gray-400">
-                      {formatDate(entry.date)}
+                      {formatLongDate(entry.date)}
                     </p>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-gray-700">
                       {entry.text}

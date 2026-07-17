@@ -12,6 +12,7 @@ import {
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { uploadToCloudinary } from "@/lib/cloudinary-upload";
 
 const STATIC_GALLERY: readonly { readonly src: string; readonly caption: string }[] = [
   { src: "/assets/foto1.jpeg", caption: "Un instante que guardo en el corazón." },
@@ -158,23 +159,10 @@ export default function MemoriesPage() {
       setUploadingCount((prev) => prev + files.length);
       setUploadError(null);
 
-      const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-      const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         try {
-          const formData = new FormData();
-          formData.append("file", file);
-          if (uploadPreset) formData.append("upload_preset", uploadPreset);
-
-          const res = await fetch(
-            `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-            { method: "POST", body: formData }
-          );
-          if (!res.ok) throw new Error("Error al subir");
-
-          const data = await res.json() as { public_id: string; secure_url: string };
+          const { url, publicId } = await uploadToCloudinary(file, { resourceType: "image" });
 
           const base = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
           const caption =
@@ -183,8 +171,8 @@ export default function MemoriesPage() {
               : "Un momento capturado solo para nosotros.";
 
           const newPhoto: UploadedPhoto = {
-            id: data.public_id,         // ← ID canónico de Cloudinary
-            url: data.secure_url,
+            id: publicId,               // ← ID canónico de Cloudinary
+            url,
             caption,
             uploadedAt: Date.now(),
           };
@@ -248,27 +236,14 @@ export default function MemoriesPage() {
 
     setUploadingVideoCount((prev) => prev + files.length);
 
-    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-        if (uploadPreset) formData.append("upload_preset", uploadPreset);
-
-        const res = await fetch(
-          `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`,
-          { method: "POST", body: formData }
-        );
-        if (!res.ok) throw new Error("Error al subir video");
-
-        const data = await res.json() as { public_id: string; secure_url: string };
+        const { url, publicId } = await uploadToCloudinary(file, { resourceType: "video" });
 
         const newVideo: UploadedVideo = {
-          id: data.public_id,           // ← ID canónico de Cloudinary
-          url: data.secure_url,
+          id: publicId,                 // ← ID canónico de Cloudinary
+          url,
           uploadedAt: Date.now(),
         };
 

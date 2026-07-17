@@ -7,6 +7,8 @@ import {
   doc, query, orderBy, serverTimestamp,
 } from "@/lib/firebase";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
+import { formatDate, formatDuration } from "@/lib/format";
+import { useAudioPlayer } from "@/hooks/useAudioPlayer";
 import type { Timestamp } from "firebase/firestore";
 
 interface VoiceMessage {
@@ -16,21 +18,6 @@ interface VoiceMessage {
   url: string;
   publicId: string;
   uploadedAt: Timestamp;
-}
-
-function formatTime(s: number): string {
-  if (!isFinite(s)) return "0:00";
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
-  return `${m}:${sec.toString().padStart(2, "0")}`;
-}
-
-function formatDate(ts: Timestamp): string {
-  return new Date(ts.seconds * 1000).toLocaleDateString("es-MX", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 // ── Compact voice player ──────────────────────────────────────────────────────
@@ -45,43 +32,10 @@ function VoicePlayer({
   onPlay: () => void;
   onPause: () => void;
 }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (isPlaying) { audio.play().catch(() => {}); }
-    else { audio.pause(); }
-  }, [isPlaying]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const onTimeUpdate = () => {
-      setCurrentTime(audio.currentTime);
-      setProgress(audio.duration ? (audio.currentTime / audio.duration) * 100 : 0);
-    };
-    const onLoaded = () => setDuration(audio.duration);
-    const onEnded = () => { onPause(); setProgress(0); setCurrentTime(0); };
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("loadedmetadata", onLoaded);
-    audio.addEventListener("ended", onEnded);
-    return () => {
-      audio.removeEventListener("timeupdate", onTimeUpdate);
-      audio.removeEventListener("loadedmetadata", onLoaded);
-      audio.removeEventListener("ended", onEnded);
-    };
-  }, [onPause]);
-
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    audio.currentTime = ((e.clientX - rect.left) / rect.width) * audio.duration;
-  };
+  const { audioRef, progress, currentTime, duration, handleSeek } = useAudioPlayer({
+    isPlaying,
+    onPause,
+  });
 
   return (
     <div className="flex items-center gap-2">
@@ -105,8 +59,8 @@ function VoicePlayer({
           />
         </div>
         <div className="flex justify-between">
-          <span className="text-xs text-gray-400">{formatTime(currentTime)}</span>
-          <span className="text-xs text-gray-400">{formatTime(duration)}</span>
+          <span className="text-xs text-gray-400">{formatDuration(currentTime)}</span>
+          <span className="text-xs text-gray-400">{formatDuration(duration)}</span>
         </div>
       </div>
     </div>
@@ -159,7 +113,7 @@ export default function VoicePage() {
     setUploading(true);
     setUploadError(null);
     try {
-      const { url, publicId } = await uploadToCloudinary(formFile, "para-rosa/voice");
+      const { url, publicId } = await uploadToCloudinary(formFile, { folder: "para-rosa/voice" });
       await addDoc(collection(db, "voice_messages"), {
         from: formFrom,
         caption: formCaption.trim(),

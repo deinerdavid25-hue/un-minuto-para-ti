@@ -9,6 +9,7 @@ import {
   db, collection, addDoc, getDocs, updateDoc, deleteDoc,
   doc, setDoc, getDoc, query, orderBy,
 } from "@/lib/firebase";
+import { formatLongDate } from "@/lib/format";
 
 type DiaryEntry = {
   id: string;
@@ -24,15 +25,6 @@ async function getPinHash(): Promise<string> {
   const snap = await getDoc(doc(db, "diary_config", "pin"));
   if (snap.exists()) return snap.data().pinHash as string;
   return DEFAULT_PIN_HASH;
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("es-MX", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 }
 
 export default function DiaryPage() {
@@ -331,7 +323,7 @@ export default function DiaryPage() {
                     {/* Date row + delete */}
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs capitalize tracking-wide text-gray-400">
-                        {formatDate(entry.date)}
+                        {formatLongDate(entry.date)}
                       </p>
                       <div className="flex items-center gap-1.5">
                         {isPending && (
