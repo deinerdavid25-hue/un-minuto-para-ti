@@ -29,11 +29,16 @@ async function fetchAllResources(
       next: { revalidate: 0 },
     })
 
+    if (!res.ok) {
+      throw new Error(
+        `Cloudinary request failed (${resourceType}): ${res.status} ${res.statusText}`
+      )
+    }
+
     const data: CloudinaryResponse = await res.json()
 
     if (data.error) {
-      console.error(`Cloudinary error (${resourceType}):`, data.error.message)
-      break
+      throw new Error(`Cloudinary error (${resourceType}): ${data.error.message}`)
     }
 
     all.push(...(data.resources ?? []))

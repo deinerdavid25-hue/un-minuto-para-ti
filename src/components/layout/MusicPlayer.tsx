@@ -45,6 +45,7 @@ export function MusicPlayer() {
   
   const [extraTracks, setExtraTracks] = useState<{src: string, label: string}[]>([]);
   const [isUploadingSong, setIsUploadingSong] = useState(false);
+  const [songUploadError, setSongUploadError] = useState<string | null>(null);
   const songInputRef = useRef<HTMLInputElement | null>(null);
 
   const baseTracks = (isLetterPage && isBirthday) ? BIRTHDAY_TRACKS : NORMAL_TRACKS;
@@ -87,6 +88,7 @@ export function MusicPlayer() {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploadingSong(true);
+    setSongUploadError(null);
     try {
       const formData = new FormData()
       formData.append("file", file)
@@ -107,6 +109,7 @@ export function MusicPlayer() {
       });
     } catch(err) {
       console.error("Error uploading song", err);
+      setSongUploadError("No se pudo subir la canción. Inténtalo de nuevo.");
     } finally {
       setIsUploadingSong(false);
       if (e.target) e.target.value = "";
@@ -392,7 +395,7 @@ export function MusicPlayer() {
                 </div>
               </div>
 
-              <div className="mt-4 flex justify-center border-t border-rose-800/40 pt-3">
+              <div className="mt-4 flex flex-col items-center gap-2 border-t border-rose-800/40 pt-3">
                 <input
                   type="file"
                   accept="audio/*"
@@ -409,6 +412,11 @@ export function MusicPlayer() {
                   <Upload className="size-3.5" />
                   {isUploadingSong ? "Subiendo..." : "+ Agregar canción"}
                 </button>
+                {songUploadError && (
+                  <p className="text-center text-[11px] font-medium text-red-400">
+                    {songUploadError}
+                  </p>
+                )}
               </div>
             </motion.div>
           ) : (

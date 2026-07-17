@@ -24,6 +24,7 @@ function formatDate(iso: string) {
 export default function DiarySharedPage() {
   const [entries, setEntries] = useState<SharedEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     getDocs(collection(db, "diary_entries"))
@@ -33,6 +34,10 @@ export default function DiarySharedPage() {
           .filter((e) => e.sharedWithDeiner === true)
           .sort((a, b) => b.createdAt - a.createdAt);
         setEntries(shared);
+      })
+      .catch((err) => {
+        console.error("Error cargando cartas compartidas:", err);
+        setError("No se pudieron cargar las cartas. Revisa tu conexion e intentalo de nuevo.");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -74,6 +79,11 @@ export default function DiarySharedPage() {
           {loading ? (
             <div className="flex justify-center py-20">
               <div className="size-6 animate-spin rounded-full border-2 border-rose-200 border-t-rose-400" />
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center py-20">
+              <Heart size={36} className="mb-4 text-rose-200" strokeWidth={1} />
+              <p className="max-w-xs text-center text-sm text-rose-400">{error}</p>
             </div>
           ) : entries.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20">

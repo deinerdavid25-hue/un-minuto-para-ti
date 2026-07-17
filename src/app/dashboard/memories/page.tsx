@@ -54,6 +54,8 @@ export default function MemoriesPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadedVideos, setUploadedVideos] = useState<UploadedVideo[]>([]);
   const [uploadingVideoCount, setUploadingVideoCount] = useState(0);
+  const [videoUploadError, setVideoUploadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -73,7 +75,12 @@ export default function MemoriesPage() {
         const data = await res.json() as {
           photos: UploadedPhoto[];
           videos: UploadedVideo[];
+          error?: string;
         };
+
+        if (!res.ok || data.error) {
+          throw new Error(data.error ?? `Request failed with status ${res.status}`);
+        }
 
         // Restaurar captions editados en fotos de Cloudinary
         const savedCaptions: Record<string, string> = JSON.parse(
@@ -98,8 +105,25 @@ export default function MemoriesPage() {
         if (Object.keys(savedCaptions).length > 0) {
           setCustomCaptions(savedCaptions);
         }
+        setLoadError(null);
       } catch (err) {
         console.error("Error cargando recursos:", err);
+        setLoadError(
+          "No se pudieron cargar las fotos y videos guardados. Mostrando lo disponible sin conexion."
+        );
+        // Fallback local si la carga remota falla
+        try {
+          const localPhotos: UploadedPhoto[] = JSON.parse(
+            localStorage.getItem("memories_photos") ?? "[]"
+          );
+          const localVideos: UploadedVideo[] = JSON.parse(
+            localStorage.getItem("memories_videos") ?? "[]"
+          );
+          setUploaded(localPhotos);
+          setUploadedVideos(localVideos);
+        } catch (localErr) {
+          console.error("Error leyendo recursos locales:", localErr);
+        }
       }
     };
     loadResources();
@@ -247,6 +271,7 @@ export default function MemoriesPage() {
     if (!files.length) return;
 
     setUploadingVideoCount((prev) => prev + files.length);
+    setVideoUploadError(null);
 
     const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
     const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
@@ -279,6 +304,7 @@ export default function MemoriesPage() {
         });
       } catch (err) {
         console.error("Error al subir video", err);
+        setVideoUploadError("Error al subir alguno(s) video(s). Intenta de nuevo.");
       } finally {
         setUploadingVideoCount((prev) => Math.max(0, prev - 1));
       }
@@ -369,6 +395,14 @@ export default function MemoriesPage() {
           <Video size={15} aria-hidden /> Videos
         </button>
       </div>
+
+      {loadError && (
+        <div className="relative z-10 mx-auto mt-6 max-w-sm px-4">
+          <p className="rounded-xl border border-rose-400/40 bg-rose-950/60 px-4 py-3 text-center text-sm font-medium text-rose-100">
+            {loadError}
+          </p>
+        </div>
+      )}
 
       {/* Sección de fotos */}
       {activeTab === "photos" && (
@@ -570,6 +604,11 @@ export default function MemoriesPage() {
           {uploadingVideoCount > 0 && (
             <p className="text-sm font-medium text-rose-300 animate-pulse">
               Subiendo {uploadingVideoCount} {uploadingVideoCount === 1 ? "video" : "videos"}...
+            </p>
+          )}
+          {videoUploadError && (
+            <p className="text-sm font-medium text-red-400">
+              {videoUploadError}
             </p>
           )}
         </div>

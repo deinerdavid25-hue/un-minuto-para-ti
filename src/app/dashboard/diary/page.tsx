@@ -47,6 +47,8 @@ export default function DiaryPage() {
   const [newText, setNewText] = useState("");
   const [saving, setSaving] = useState(false);
   const [loadingEntries, setLoadingEntries] = useState(false);
+  const [entriesError, setEntriesError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -68,66 +70,99 @@ export default function DiaryPage() {
   useEffect(() => {
     if (!diaryAuth) return;
     setLoadingEntries(true);
+    setEntriesError(null);
     const q = query(collection(db, "diary_entries"), orderBy("createdAt", "desc"));
     getDocs(q)
       .then((snap) => {
         setEntries(snap.docs.map((d) => ({ id: d.id, ...d.data() } as DiaryEntry)));
+      })
+      .catch((err) => {
+        console.error("Error cargando entradas del diario:", err);
+        setEntriesError("No se pudieron cargar tus entradas. Intentalo de nuevo.");
       })
       .finally(() => setLoadingEntries(false));
   }, [diaryAuth]);
 
   const handleLogin = async () => {
     setPinError(false);
-    const hash = await getPinHash();
-    if (btoa(pinInput) === hash) {
-      setDiaryAuth(true);
-    } else {
-      setPinError(true);
+    setActionError(null);
+    try {
+      const hash = await getPinHash();
+      if (btoa(pinInput) === hash) {
+        setDiaryAuth(true);
+      } else {
+        setPinError(true);
+      }
+    } catch (err) {
+      console.error("Error verificando la contrasena:", err);
+      setActionError("No se pudo verificar la contrasena. Revisa tu conexion.");
     }
   };
 
   const handleSaveEntry = async () => {
     if (!newText.trim()) return;
     setSaving(true);
-    const docRef = await addDoc(collection(db, "diary_entries"), {
-      text: newText.trim(),
-      date: new Date().toISOString(),
-      sharedWithDeiner: false,
-      createdAt: Date.now(),
-    });
-    const newEntry: DiaryEntry = {
-      id: docRef.id,
-      text: newText.trim(),
-      date: new Date().toISOString(),
-      sharedWithDeiner: false,
-      createdAt: Date.now(),
-    };
-    setEntries((prev) => [newEntry, ...prev]);
-    setNewText("");
-    setSaving(false);
-    // Scroll to entries list top where new entry appears
-    setTimeout(() => {
-      entriesRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 100);
+    setActionError(null);
+    const text = newText.trim();
+    const now = new Date();
+    try {
+      const docRef = await addDoc(collection(db, "diary_entries"), {
+        text,
+        date: now.toISOString(),
+        sharedWithDeiner: false,
+        createdAt: now.getTime(),
+      });
+      const newEntry: DiaryEntry = {
+        id: docRef.id,
+        text,
+        date: now.toISOString(),
+        sharedWithDeiner: false,
+        createdAt: now.getTime(),
+      };
+      setEntries((prev) => [newEntry, ...prev]);
+      setNewText("");
+      // Scroll to entries list top where new entry appears
+      setTimeout(() => {
+        entriesRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+    } catch (err) {
+      console.error("Error guardando la entrada:", err);
+      setActionError("No se pudo guardar la entrada. Intentalo de nuevo.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleToggleShare = async (entry: DiaryEntry) => {
-    await updateDoc(doc(db, "diary_entries", entry.id), {
-      sharedWithDeiner: !entry.sharedWithDeiner,
-    });
-    setEntries((prev) =>
-      prev.map((e) =>
-        e.id === entry.id ? { ...e, sharedWithDeiner: !e.sharedWithDeiner } : e
-      )
-    );
+    setActionError(null);
+    try {
+      await updateDoc(doc(db, "diary_entries", entry.id), {
+        sharedWithDeiner: !entry.sharedWithDeiner,
+      });
+      setEntries((prev) =>
+        prev.map((e) =>
+          e.id === entry.id ? { ...e, sharedWithDeiner: !e.sharedWithDeiner } : e
+        )
+      );
+    } catch (err) {
+      console.error("Error al compartir la entrada:", err);
+      setActionError("No se pudo actualizar el estado de compartido. Intentalo de nuevo.");
+    }
   };
 
   const handleDelete = async (id: string) => {
     setDeletingId(id);
-    await deleteDoc(doc(db, "diary_entries", id));
-    setEntries((prev) => prev.filter((e) => e.id !== id));
-    setDeletingId(null);
-    setPendingDeleteId(null);
+    setActionError(null);
+    try {
+      await deleteDoc(doc(db, "diary_entries", id));
+      setEntries((prev) => prev.filter((e) => e.id !== id));
+      setPendingDeleteId(null);
+    } catch (err) {
+      console.error("Error al eliminar la entrada:", err);
+      setActionError("No se pudo eliminar la entrada. Intentalo de nuevo.");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const handleTrashClick = (e: React.MouseEvent, id: string) => {
@@ -151,30 +186,35 @@ export default function DiaryPage() {
 
   const handleChangePinNext = async () => {
     setChangePinError("");
-    if (changePinStep === "current") {
-      const hash = await getPinHash();
-      if (btoa(changePinInput) !== hash) {
-        setChangePinError("Contrasena incorrecta.");
-        return;
+    try {
+      if (changePinStep === "current") {
+        const hash = await getPinHash();
+        if (btoa(changePinInput) !== hash) {
+          setChangePinError("Contrasena incorrecta.");
+          return;
+        }
+        setChangePinStep("new");
+        setChangePinInput("");
+      } else if (changePinStep === "new") {
+        if (changePinInput.length < 4) {
+          setChangePinError("Minimo 4 caracteres.");
+          return;
+        }
+        setNewPinValue(changePinInput);
+        setChangePinStep("confirm");
+        setChangePinInput("");
+      } else if (changePinStep === "confirm") {
+        if (changePinInput !== newPinValue) {
+          setChangePinError("Las contrasenas no coinciden.");
+          return;
+        }
+        await setDoc(doc(db, "diary_config", "pin"), { pinHash: btoa(newPinValue) });
+        setChangePinSuccess(true);
+        setTimeout(() => setShowChangePin(false), 1800);
       }
-      setChangePinStep("new");
-      setChangePinInput("");
-    } else if (changePinStep === "new") {
-      if (changePinInput.length < 4) {
-        setChangePinError("Minimo 4 caracteres.");
-        return;
-      }
-      setNewPinValue(changePinInput);
-      setChangePinStep("confirm");
-      setChangePinInput("");
-    } else if (changePinStep === "confirm") {
-      if (changePinInput !== newPinValue) {
-        setChangePinError("Las contrasenas no coinciden.");
-        return;
-      }
-      await setDoc(doc(db, "diary_config", "pin"), { pinHash: btoa(newPinValue) });
-      setChangePinSuccess(true);
-      setTimeout(() => setShowChangePin(false), 1800);
+    } catch (err) {
+      console.error("Error al cambiar la contrasena:", err);
+      setChangePinError("Ocurrio un error. Revisa tu conexion e intentalo de nuevo.");
     }
   };
 
@@ -220,6 +260,9 @@ export default function DiaryPage() {
               <p className="mt-2 text-sm text-rose-400">
                 Contrasena incorrecta. Intentalo de nuevo.
               </p>
+            )}
+            {actionError && (
+              <p className="mt-2 text-sm text-rose-400">{actionError}</p>
             )}
             <button
               type="button"
@@ -301,6 +344,9 @@ export default function DiaryPage() {
           >
             {saving ? "Guardando..." : "Guardar"}
           </button>
+          {actionError && (
+            <p className="mt-2 text-center text-xs text-rose-400">{actionError}</p>
+          )}
         </div>
 
         {/* Entries */}
@@ -308,6 +354,11 @@ export default function DiaryPage() {
           {loadingEntries ? (
             <div className="flex justify-center py-16">
               <div className="size-6 animate-spin rounded-full border-2 border-rose-200 border-t-rose-400" />
+            </div>
+          ) : entriesError ? (
+            <div className="py-12 text-center">
+              <BookOpen size={32} className="mx-auto mb-3 text-rose-200" strokeWidth={1.25} />
+              <p className="text-sm text-rose-400">{entriesError}</p>
             </div>
           ) : entries.length === 0 ? (
             <div className="py-12 text-center">
