@@ -5,13 +5,11 @@ import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import { hasActiveSession, setSession } from "@/lib/session"
 
-const DEINER_PASSWORD = "deiner2025" // Contraseña de Deiner
-const ROSA_PASSWORD = "02-11-2025_10:17" // Contraseña de Rosa
-
 export default function LoginPage() {
   const router = useRouter()
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (hasActiveSession()) {
@@ -19,20 +17,28 @@ export default function LoginPage() {
     }
   }, [router])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
-    if (password === DEINER_PASSWORD) {
-      setSession("deinerdeurbay")
+    setIsSubmitting(true)
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      })
+      if (!res.ok) {
+        setError("Contraseña incorrecta")
+        return
+      }
+      const data = (await res.json()) as { user: "rosadesierra" | "deinerdeurbay" }
+      setSession(data.user)
       router.replace("/dashboard")
-      return
+    } catch {
+      setError("No se pudo iniciar sesión. Inténtalo de nuevo.")
+    } finally {
+      setIsSubmitting(false)
     }
-    if (password === ROSA_PASSWORD) {
-      setSession("rosadesierra")
-      router.replace("/dashboard")
-      return
-    }
-    setError("Contraseña incorrecta")
   }
 
   return (
@@ -100,9 +106,10 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="mt-2 w-full rounded-full bg-rose py-3 font-medium text-white transition-all hover:bg-rose/90 active:scale-[0.98]"
+            disabled={isSubmitting}
+            className="mt-2 w-full rounded-full bg-rose py-3 font-medium text-white transition-all hover:bg-rose/90 active:scale-[0.98] disabled:opacity-60"
           >
-            Entrar
+            {isSubmitting ? "Entrando…" : "Entrar"}
           </button>
         </form>
 

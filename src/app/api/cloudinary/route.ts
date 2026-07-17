@@ -44,13 +44,18 @@ async function fetchAllResources(
 }
 
 export async function GET() {
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME!
-  const apiKey = "562766866781285"
-  const apiSecret = process.env.CLOUDINARY_API_SECRET!
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+  const apiKey = process.env.CLOUDINARY_API_KEY
+  const apiSecret = process.env.CLOUDINARY_API_SECRET
 
-  if (!apiSecret) {
+  if (!cloudName || !apiKey || !apiSecret) {
     return NextResponse.json(
-      { photos: [], videos: [], error: "Missing CLOUDINARY_API_SECRET" },
+      {
+        photos: [],
+        videos: [],
+        error:
+          "Missing Cloudinary configuration (CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME)",
+      },
       { status: 500 }
     )
   }
@@ -62,11 +67,6 @@ export async function GET() {
       fetchAllResources(cloudName, credentials, "image"),
       fetchAllResources(cloudName, credentials, "video"),
     ])
-
-    console.log("=== TODOS LOS PUBLIC_IDS DE FOTOS ===");
-    rawPhotos.forEach(r => console.log(r.public_id));
-    console.log("=== TODOS LOS PUBLIC_IDS DE VIDEOS ===");
-    rawVideos.forEach(r => console.log(r.public_id));
 
     const isRealMemory = (r: CloudinaryResource) => {
       const id = r.public_id;
