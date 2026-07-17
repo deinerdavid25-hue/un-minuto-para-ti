@@ -8,7 +8,7 @@ import * as Dialog from "@radix-ui/react-dialog"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { PageTransition } from "@/components/layout/PageTransition"
 import { cn } from "@/lib/utils"
-import { getSession } from "@/lib/auth"
+import { getSession } from "@/lib/session"
 import { db } from "@/lib/firebase"
 import { collection, onSnapshot, addDoc, updateDoc, doc } from "firebase/firestore"
 

@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { Home, Camera, Star, Gift, Mail, BookOpen, HeartHandshake, Music, Mic, LogOut } from "lucide-react"
-import { clearSession } from "@/lib/auth"
+import { clearSession } from "@/lib/session"
 import { cn } from "@/lib/utils"
 
 const items = [
