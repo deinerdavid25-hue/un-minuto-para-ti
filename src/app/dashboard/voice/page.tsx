@@ -117,6 +117,8 @@ function VoicePlayer({
 export default function VoicePage() {
   const [messages, setMessages] = useState<VoiceMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
 
   // Upload form state
@@ -134,10 +136,19 @@ export default function VoicePage() {
   // Real-time Firestore
   useEffect(() => {
     const q = query(collection(db, "voice_messages"), orderBy("uploadedAt", "desc"));
-    const unsub = onSnapshot(q, (snap) => {
-      setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() } as VoiceMessage)));
-      setLoading(false);
-    });
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() } as VoiceMessage)));
+        setLoadError(null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Error al escuchar los mensajes de voz:", err);
+        setLoadError("No se pudieron cargar los mensajes. Intentalo de nuevo.");
+        setLoading(false);
+      }
+    );
     return unsub;
   }, []);
 
@@ -176,9 +187,15 @@ export default function VoicePage() {
   };
 
   const handleDelete = async (id: string) => {
-    await deleteDoc(doc(db, "voice_messages", id));
-    setPendingDeleteId(null);
-    if (playingId === id) setPlayingId(null);
+    setDeleteError(null);
+    try {
+      await deleteDoc(doc(db, "voice_messages", id));
+      setPendingDeleteId(null);
+      if (playingId === id) setPlayingId(null);
+    } catch (err) {
+      console.error("Error al eliminar el mensaje de voz:", err);
+      setDeleteError("No se pudo eliminar el mensaje. Intentalo de nuevo.");
+    }
   };
 
   return (
@@ -277,10 +294,21 @@ export default function VoicePage() {
           </div>
         )}
 
+        {deleteError && (
+          <p className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-center text-xs text-rose-400">
+            {deleteError}
+          </p>
+        )}
+
         {/* Messages */}
         {loading ? (
           <div className="flex justify-center py-16">
             <div className="size-6 animate-spin rounded-full border-2 border-rose-200 border-t-rose-400" />
+          </div>
+        ) : loadError ? (
+          <div className="flex flex-col items-center justify-center py-16">
+            <Mic size={36} className="mb-3 text-rose-200" strokeWidth={1} />
+            <p className="max-w-xs text-center text-sm text-rose-400">{loadError}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">

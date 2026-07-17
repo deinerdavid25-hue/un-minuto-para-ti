@@ -37,6 +37,7 @@ export default function CouponsPage() {
   const [newTitle, setNewTitle] = useState("")
   const [newSubtitle, setNewSubtitle] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const session = getSession()
@@ -46,18 +47,31 @@ export default function CouponsPage() {
   }, [])
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, "coupons"), async (snapshot) => {
-      if (snapshot.empty) {
-        // Seed initial coupons
-        const col = collection(db, "coupons")
-        for (const c of INITIAL_COUPONS) {
-          await addDoc(col, c)
+    const unsubscribe = onSnapshot(
+      collection(db, "coupons"),
+      async (snapshot) => {
+        setError(null)
+        if (snapshot.empty) {
+          // Seed initial coupons
+          try {
+            const col = collection(db, "coupons")
+            for (const c of INITIAL_COUPONS) {
+              await addDoc(col, c)
+            }
+          } catch (err) {
+            console.error("Error al inicializar los cupones:", err)
+            setError("No se pudieron cargar los cupones. Intentalo de nuevo.")
+          }
+        } else {
+          const fetched = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Coupon))
+          setCoupons(fetched)
         }
-      } else {
-        const fetched = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Coupon))
-        setCoupons(fetched)
+      },
+      (err) => {
+        console.error("Error al escuchar los cupones:", err)
+        setError("No se pudieron cargar los cupones. Intentalo de nuevo.")
       }
-    })
+    )
     return () => unsubscribe()
   }, [])
 
@@ -73,12 +87,19 @@ export default function CouponsPage() {
 
   const handleClaim = async () => {
     if (!dailyCoupon || !currentUser) return
-    const docRef = doc(db, "coupons", dailyCoupon.id)
-    await updateDoc(docRef, {
-      claimedBy: currentUser,
-      claimedAt: Date.now()
-    })
-    
+    setError(null)
+    try {
+      const docRef = doc(db, "coupons", dailyCoupon.id)
+      await updateDoc(docRef, {
+        claimedBy: currentUser,
+        claimedAt: Date.now()
+      })
+    } catch (err) {
+      console.error("Error al reclamar el cupon:", err)
+      setError("No se pudo reclamar el cupon. Intentalo de nuevo.")
+      return
+    }
+
     confetti({
       particleCount: 60,
       spread: 70,
@@ -97,6 +118,7 @@ export default function CouponsPage() {
     e.preventDefault()
     if (!currentUser || !newTitle.trim()) return
     setIsSubmitting(true)
+    setError(null)
     try {
       await addDoc(collection(db, "coupons"), {
         title: newTitle.trim(),
@@ -108,6 +130,9 @@ export default function CouponsPage() {
       setNewTitle("")
       setNewSubtitle("")
       setIsAddOpen(false)
+    } catch (err) {
+      console.error("Error al agregar el cupon:", err)
+      setError("No se pudo agregar el cupon. Intentalo de nuevo.")
     } finally {
       setIsSubmitting(false)
     }
@@ -139,6 +164,11 @@ export default function CouponsPage() {
       />
 
       <div className="mt-8 flex flex-col items-center justify-center px-4">
+        {error && (
+          <p className="mb-6 max-w-sm rounded-xl border border-rose/30 bg-rose/5 px-4 py-3 text-center text-sm text-rose">
+            {error}
+          </p>
+        )}
         {!displayedCoupon ? (
           <p className="mt-8 text-center text-sm text-muted-foreground">
             No hay cupones disponibles. ¡Agrega uno!

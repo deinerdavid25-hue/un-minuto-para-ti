@@ -124,6 +124,8 @@ function TrackPlayer({
 export default function MusicSharedPage() {
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
 
   // Upload form state
@@ -142,10 +144,19 @@ export default function MusicSharedPage() {
   // Real-time Firestore
   useEffect(() => {
     const q = query(collection(db, "shared_music"), orderBy("uploadedAt", "desc"));
-    const unsub = onSnapshot(q, (snap) => {
-      setTracks(snap.docs.map((d) => ({ id: d.id, ...d.data() } as MusicTrack)));
-      setLoading(false);
-    });
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setTracks(snap.docs.map((d) => ({ id: d.id, ...d.data() } as MusicTrack)));
+        setLoadError(null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error("Error al escuchar las canciones:", err);
+        setLoadError("No se pudieron cargar las canciones. Intentalo de nuevo.");
+        setLoading(false);
+      }
+    );
     return unsub;
   }, []);
 
@@ -186,9 +197,15 @@ export default function MusicSharedPage() {
   };
 
   const handleDelete = async (id: string) => {
-    await deleteDoc(doc(db, "shared_music", id));
-    setPendingDeleteId(null);
-    if (playingId === id) setPlayingId(null);
+    setDeleteError(null);
+    try {
+      await deleteDoc(doc(db, "shared_music", id));
+      setPendingDeleteId(null);
+      if (playingId === id) setPlayingId(null);
+    } catch (err) {
+      console.error("Error al eliminar la cancion:", err);
+      setDeleteError("No se pudo eliminar la cancion. Intentalo de nuevo.");
+    }
   };
 
   const trackCount = loading
@@ -301,10 +318,21 @@ export default function MusicSharedPage() {
           </div>
         )}
 
+        {deleteError && (
+          <p className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-center text-xs text-rose-400">
+            {deleteError}
+          </p>
+        )}
+
         {/* Track list */}
         {loading ? (
           <div className="flex justify-center py-16">
             <div className="size-6 animate-spin rounded-full border-2 border-rose-200 border-t-rose-400" />
+          </div>
+        ) : loadError ? (
+          <div className="flex flex-col items-center justify-center py-16">
+            <Music size={36} className="mb-3 text-rose-200" strokeWidth={1} />
+            <p className="max-w-xs text-center text-sm text-rose-400">{loadError}</p>
           </div>
         ) : tracks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
